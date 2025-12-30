@@ -11,7 +11,7 @@ import Web3
 struct RPCService {
     private let web3: Web3
     
-    init(rpcURL: String = "https://sepolia.infura.io/v3/53d23c925f9047b1837c18f2203e7742") {
+    init(rpcURL: String = "") {
         self.web3 = Web3(rpcURL: rpcURL)
     }
     
