@@ -8,6 +8,7 @@
 
 import Foundation
 import ComposableArchitecture
+import CoreData
 
 @Reducer
 struct TransactionHistoryFeature {
@@ -26,7 +27,8 @@ struct TransactionHistoryFeature {
     }
     
     enum Action {
-        case onAppear
+        case onAppear(NSManagedObjectContext)
+        case setupContext(NSManagedObjectContext)
         case loadTransactions
         case transactionsLoaded([Transaction])
         case transactionTapped(Transaction)
@@ -39,8 +41,23 @@ struct TransactionHistoryFeature {
     var body: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
-            case .onAppear:
-                return .send(.loadTransactions)
+            case let .onAppear(context):
+                return .send(.setupContext(context))
+                
+            case let .setupContext(context):
+                print("🔍 TransactionHistoryFeature: onAppear вызван с NSManagedObjectContext: \(Unmanaged.passUnretained(context).toOpaque())")
+                state.isLoading = true
+                print("🔄 TransactionHistoryFeature: Загрузка транзакций...")
+                return .run { send in
+                    // Создаем TransactionService с переданным контекстом и загружаем транзакции
+                    let transactions = await MainActor.run {
+                        let service = TransactionService(context: context)
+                        print("🔧 TransactionHistoryFeature: TransactionService создан с NSManagedObjectContext: \(Unmanaged.passUnretained(context).toOpaque())")
+                        return service.getAllTransactions()
+                    }
+                    print("📦 TransactionHistoryFeature: Получено \(transactions.count) транзакций")
+                    await send(.transactionsLoaded(transactions))
+                }
                 
             case .loadTransactions:
                 state.isLoading = true

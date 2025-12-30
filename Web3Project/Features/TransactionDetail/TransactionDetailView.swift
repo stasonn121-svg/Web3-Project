@@ -10,6 +10,7 @@ import SwiftUI
 import ComposableArchitecture
 import Perception
 import UIKit
+import Foundation
 
 struct TransactionDetailView: View {
     @ComposableArchitecture.Bindable var store: StoreOf<TransactionDetailFeature>
@@ -17,64 +18,66 @@ struct TransactionDetailView: View {
     var body: some View {
         WithPerceptionTracking {
             ScrollView {
-                VStack(spacing: 25) {
-                    statusHeader
-                    
-                    amountCard
-                    
-                    addressesSection
-                    
-                    transactionDetailsSection
-                    
-                    if let blockNumber = store.transaction.blockNumber {
-                        blockNumberCard(blockNumber)
-                    }
-                }
-                .padding()
+                transactionDetailContent
+                    .padding()
             }
             .navigationTitle("Детали транзакции")
             .navigationBarTitleDisplayMode(.inline)
         }
     }
     
-    private var statusHeader: some View {
-        WithPerceptionTracking {
-            VStack(spacing: 15) {
-                Image(systemName: statusIcon)
-                    .font(.system(size: 60))
-                    .foregroundColor(statusColor)
-                
-                Text(statusText)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundColor(statusColor)
-            }
+    private var transactionDetailContent: some View {
+        VStack(spacing: 25) {
+            statusHeader
+            amountCard
+            addressesSection
+            transactionDetailsSection
+            blockNumberSection
         }
     }
     
-    private var statusIcon: String {
-        switch store.transaction.getStatus() {
-        case .pending:
-            return "clock.fill"
-        case .confirmed:
-            return "checkmark.circle.fill"
-        case .failed:
-            return "xmark.circle.fill"
+    @ViewBuilder
+    private var blockNumberSection: some View {
+        if let blockNumber = store.transaction.blockNumber {
+            blockNumberCard(blockNumber)
         }
+    }
+    
+    private var statusHeader: some View {
+        WithPerceptionTracking {
+            statusHeaderContent
+        }
+    }
+    
+    private var statusHeaderContent: some View {
+        VStack(spacing: 15) {
+            statusIcon
+            statusTitle
+        }
+    }
+    
+    private var statusIcon: some View {
+        Image(systemName: statusIconName)
+            .font(.system(size: 60))
+            .foregroundColor(statusColor)
+    }
+    
+    private var statusIconName: String {
+        TransactionStatusStyle.iconName(for: store.transaction.getStatus())
     }
     
     private var statusColor: Color {
-        switch store.transaction.getStatus() {
-        case .pending:
-            return .orange
-        case .confirmed:
-            return .green
-        case .failed:
-            return .red
-        }
+        TransactionStatusStyle.color(for: store.transaction.getStatus())
     }
     
-    private var statusText: String {
+    private var statusTitle: some View {
+        Text(statusTitleText)
+            .font(.title2)
+            .fontWeight(.bold)
+            .foregroundColor(statusColor)
+    }
+    
+    private var statusTitleText: String {
         switch store.transaction.getStatus() {
         case .pending:
             return "Ожидание подтверждения"
@@ -88,13 +91,8 @@ struct TransactionDetailView: View {
     private var amountCard: some View {
         WithPerceptionTracking {
             VStack(spacing: 10) {
-                Text("Сумма")
-                    .font(.headline)
-                    .foregroundColor(.secondary)
-                
-                Text("\(store.transaction.amount) ETH")
-                    .font(.system(.title, design: .monospaced))
-                    .fontWeight(.bold)
+                amountTitle
+                amountValue
             }
             .frame(maxWidth: .infinity)
             .padding()
@@ -103,40 +101,62 @@ struct TransactionDetailView: View {
         }
     }
     
+    private var amountTitle: some View {
+        Text("Сумма")
+            .font(.headline)
+            .foregroundColor(.secondary)
+    }
+    
+    private var amountValue: some View {
+        Text(TransactionFormatter.formattedAmount(store.transaction.amount))
+            .font(.system(.title, design: .monospaced))
+            .fontWeight(.bold)
+    }
+    
     private var addressesSection: some View {
         WithPerceptionTracking {
             VStack(spacing: 15) {
-                detailCard(
-                    title: "От",
-                    value: store.transaction.fromAddress,
-                    onCopy: { store.send(.copyTapped("from")) }
-                )
-                
-                detailCard(
-                    title: "К",
-                    value: store.transaction.toAddress,
-                    onCopy: { store.send(.copyTapped("to")) }
-                )
+                fromAddressCard
+                toAddressCard
             }
         }
+    }
+    
+    private var fromAddressCard: some View {
+        detailCard(
+            title: "От",
+            value: store.transaction.fromAddress,
+            onCopy: { store.send(.copyTapped("from")) }
+        )
+    }
+    
+    private var toAddressCard: some View {
+        detailCard(
+            title: "К",
+            value: store.transaction.toAddress,
+            onCopy: { store.send(.copyTapped("to")) }
+        )
     }
     
     private var transactionDetailsSection: some View {
         WithPerceptionTracking {
             VStack(spacing: 15) {
-                detailCard(
-                    title: "Хэш транзакции",
-                    value: store.transaction.txHash,
-                    onCopy: { store.send(.copyTapped("hash")) }
-                )
-                
-                detailRow(title: "Nonce", value: store.transaction.nonce)
-                detailRow(title: "Gas Price", value: "\(store.transaction.gasPrice) Wei")
-                detailRow(title: "Gas Limit", value: store.transaction.gasLimit)
-                detailRow(title: "Сеть", value: store.transaction.network.capitalized)
-                detailRow(title: "Дата", value: formattedDate(store.transaction.date))
+                transactionHashCard
+                nonceRow
+                gasPriceRow
+                gasLimitRow
+                networkRow
+                dateRow
             }
         }
+    }
+    
+    private var transactionHashCard: some View {
+        detailCard(
+            title: "Хэш транзакции",
+            value: store.transaction.txHash,
+            onCopy: { store.send(.copyTapped("hash")) }
+        )
     }
     
     private func blockNumberCard(_ blockNumber: String) -> some View {
@@ -153,27 +173,9 @@ struct TransactionDetailView: View {
     private func detailCard(title: String, value: String, onCopy: @escaping () -> Void) -> some View {
         WithPerceptionTracking {
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(title)
-                        .font(.headline)
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Button(action: {
-                        UIPasteboard.general.string = value
-                        onCopy()
-                    }) {
-                        Image(systemName: "doc.on.doc")
-                            .foregroundColor(.blue)
-                    }
-                }
-                
-                Text(value)
-                    .font(.system(.body, design: .monospaced))
-                    .textSelection(.enabled)
-                
-                if let copiedField = store.copiedField, copiedField == title.lowercased() {
-                    CopyMessageView("Скопировано")
-                }
+                detailCardHeader(title: title, value: value, onCopy: onCopy)
+                detailCardValue(value)
+                detailCardCopyMessage(title: title)
             }
             .padding()
             .background(Color.gray.opacity(0.1))
@@ -181,15 +183,69 @@ struct TransactionDetailView: View {
         }
     }
     
+    private func detailCardHeader(title: String, value: String, onCopy: @escaping () -> Void) -> some View {
+        HStack {
+            detailCardTitle(title)
+            Spacer()
+            detailCardCopyButton(value: value, onCopy: onCopy)
+        }
+    }
+    
+    private func detailCardTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.headline)
+            .foregroundColor(.secondary)
+    }
+    
+    private func detailCardCopyButton(value: String, onCopy: @escaping () -> Void) -> some View {
+        Button(action: {
+            UIPasteboard.general.string = value
+            onCopy()
+        }) {
+            Image(systemName: "doc.on.doc")
+                .foregroundColor(.blue)
+        }
+    }
+    
+    private func detailCardValue(_ value: String) -> some View {
+        Text(value)
+            .font(.system(.body, design: .monospaced))
+            .textSelection(.enabled)
+    }
+    
+    @ViewBuilder
+    private func detailCardCopyMessage(title: String) -> some View {
+        if let copiedField = store.copiedField, copiedField == title.lowercased() {
+            CopyMessageView("Скопировано")
+        }
+    }
+    
+    private var nonceRow: some View {
+        detailRow(title: "Nonce", value: store.transaction.nonce)
+    }
+    
+    private var gasPriceRow: some View {
+        detailRow(title: "Gas Price", value: "\(store.transaction.gasPrice) Wei")
+    }
+    
+    private var gasLimitRow: some View {
+        detailRow(title: "Gas Limit", value: store.transaction.gasLimit)
+    }
+    
+    private var networkRow: some View {
+        detailRow(title: "Сеть", value: store.transaction.network.capitalized)
+    }
+    
+    private var dateRow: some View {
+        detailRow(title: "Дата", value: TransactionFormatter.formattedDateLong(store.transaction.date))
+    }
+    
     private func detailRow(title: String, value: String) -> some View {
         WithPerceptionTracking {
             HStack {
-                Text(title)
-                    .font(.headline)
-                    .foregroundColor(.secondary)
+                detailRowTitle(title)
                 Spacer()
-                Text(value)
-                    .font(.system(.body, design: .monospaced))
+                detailRowValue(value)
             }
             .padding()
             .background(Color.gray.opacity(0.05))
@@ -197,12 +253,15 @@ struct TransactionDetailView: View {
         }
     }
     
-    private func formattedDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .long
-        formatter.timeStyle = .medium
-        formatter.locale = Locale(identifier: "ru_RU")
-        return formatter.string(from: date)
+    private func detailRowTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.headline)
+            .foregroundColor(.secondary)
+    }
+    
+    private func detailRowValue(_ value: String) -> some View {
+        Text(value)
+            .font(.system(.body, design: .monospaced))
     }
 }
 

@@ -16,32 +16,49 @@ struct WalletCreationView: View {
     var body: some View {
         WithPerceptionTracking {
             NavigationStack {
-                VStack(spacing: 30) {
-                    if !store.showMnemonic && !store.walletCreated {
-                        WalletCreationStartView(store: store)
-                    } else if store.showMnemonic && !store.walletCreated {
-                        WalletCreationMnemonicView(store: store)
-                    } else if store.walletCreated {
-                        SuccessView(
-                            title: "Кошелек создан!",
-                            message: "Ваш кошелек успешно создан и готов к использованию",
-                            buttonTitle: "Готово",
-                            onButtonTap: { dismiss() }
-                        )
+                walletCreationContent
+                    .navigationTitle("Создание кошелька")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        cancelButton
                     }
-                    
-                    Spacer()
-                }
-                .navigationTitle("Создание кошелька")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if !store.walletCreated {
-                        ToolbarItem(placement: .navigationBarLeading) {
-                            Button("Отмена") {
-                                dismiss()
-                            }
-                        }
-                    }
+            }
+        }
+    }
+    
+    private var walletCreationContent: some View {
+        VStack(spacing: 30) {
+            currentStepView
+            Spacer()
+        }
+    }
+    
+    @ViewBuilder
+    private var currentStepView: some View {
+        if !store.showMnemonic && !store.walletCreated {
+            WalletCreationStartView(store: store)
+        } else if store.showMnemonic && !store.walletCreated {
+            WalletCreationMnemonicView(store: store)
+        } else if store.walletCreated {
+            successView
+        }
+    }
+    
+    private var successView: some View {
+        SuccessView(
+            title: "Кошелек создан!",
+            message: "Ваш кошелек успешно создан и готов к использованию",
+            buttonTitle: "Готово",
+            onButtonTap: { dismiss() }
+        )
+    }
+    
+    @ToolbarContentBuilder
+    private var cancelButton: some ToolbarContent {
+        if !store.walletCreated {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button("Отмена") {
+                    dismiss()
                 }
             }
         }

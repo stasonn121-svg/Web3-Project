@@ -10,22 +10,6 @@ import CoreData
 import ComposableArchitecture
 import Perception
 
-struct SendTransactionViewWrapper: View {
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.managedObjectContext) private var viewContext
-    
-    var body: some View {
-        SendTransactionView(
-            store: Store(initialState: SendTransactionFeature.State()) {
-                SendTransactionFeature()
-            } withDependencies: {
-                print("🔍 SendTransactionViewWrapper: NSManagedObjectContext: \(Unmanaged.passUnretained(viewContext).toOpaque())")
-                $0.transactionService = TransactionService(context: viewContext)
-            }
-        )
-    }
-}
-
 struct SendTransactionView: View {
     @ComposableArchitecture.Bindable var store: StoreOf<SendTransactionFeature>
     @Environment(\.dismiss) var dismiss
@@ -44,13 +28,10 @@ struct SendTransactionView: View {
                             }
                         }
                     }
-                    .alert("Транзакция отправлена", isPresented: showSuccessBinding) {
-                        Button("OK") {
-                            store.send(.dismissSuccess)
-                            dismiss()
-                        }
+                    .alert("Транзакция отправлена", isPresented: successAlertBinding) {
+                        successAlertButton
                     } message: {
-                        successMessage
+                        successAlertMessage
                     }
             }
         }
@@ -84,46 +65,75 @@ struct SendTransactionView: View {
             VStack(spacing: 20) {
                 addressField
                 amountField
-                
-                if let errorMessage = store.errorMessage {
-                    errorMessageView(errorMessage)
-                }
-                
+                errorMessageSection
                 sendButton
             }
+        }
+    }
+    
+    @ViewBuilder
+    private var errorMessageSection: some View {
+        if let errorMessage = store.errorMessage {
+            errorMessageView(errorMessage)
         }
     }
     
     private var addressField: some View {
         WithPerceptionTracking {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Адрес получателя")
-                    .font(.headline)
-                    .foregroundColor(.secondary)
-                TextField("0x...", text: toAddressBinding)
-                    .textFieldStyle(.roundedBorder)
-                    .autocapitalization(.none)
-                    .autocorrectionDisabled()
-                    .font(.system(.body, design: .monospaced))
-                    .disabled(store.isLoading)
+                addressFieldTitle
+                addressFieldInput
             }
             .padding(.horizontal)
         }
     }
     
+    private var addressFieldTitle: some View {
+        Text("Адрес получателя")
+            .font(.headline)
+            .foregroundColor(.secondary)
+    }
+    
+    private var addressFieldInput: some View {
+        TextField("0x...", text: Binding(
+            get: { store.toAddress },
+            set: { newValue in
+                store.send(.toAddressChanged(newValue))
+            }
+        ))
+        .textFieldStyle(.roundedBorder)
+        .autocapitalization(.none)
+        .autocorrectionDisabled()
+        .font(.system(.body, design: .monospaced))
+        .disabled(store.isLoading)
+    }
+    
     private var amountField: some View {
         WithPerceptionTracking {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Сумма (ETH)")
-                    .font(.headline)
-                    .foregroundColor(.secondary)
-                TextField("0.0", text: amountBinding)
-                    .textFieldStyle(.roundedBorder)
-                    .keyboardType(.decimalPad)
-                    .disabled(store.isLoading)
+                amountFieldTitle
+                amountFieldInput
             }
             .padding(.horizontal)
         }
+    }
+    
+    private var amountFieldTitle: some View {
+        Text("Сумма (ETH)")
+            .font(.headline)
+            .foregroundColor(.secondary)
+    }
+    
+    private var amountFieldInput: some View {
+        TextField("0.0", text: Binding(
+            get: { store.amount },
+            set: { newValue in
+                store.send(.amountChanged(newValue))
+            }
+        ))
+        .textFieldStyle(.roundedBorder)
+        .keyboardType(.decimalPad)
+        .disabled(store.isLoading)
     }
     
     private func errorMessageView(_ message: String) -> some View {
@@ -136,7 +146,7 @@ struct SendTransactionView: View {
     private var sendButton: some View {
         WithPerceptionTracking {
             PrimaryButton(
-                store.isLoading ? "Отправка..." : "Отправить",
+                sendButtonTitle,
                 icon: "paperplane.fill",
                 isLoading: store.isLoading,
                 backgroundColor: .blue,
@@ -149,15 +159,11 @@ struct SendTransactionView: View {
         }
     }
     
-    private var successMessage: Text {
-        if let hash = store.transactionHash {
-            return Text("Хэш транзакции: \(hash)")
-        } else {
-            return Text("Транзакция успешно отправлена")
-        }
+    private var sendButtonTitle: String {
+        store.isLoading ? "Отправка..." : "Отправить"
     }
     
-    private var showSuccessBinding: Binding<Bool> {
+    private var successAlertBinding: Binding<Bool> {
         Binding(
             get: { store.showSuccess },
             set: { newValue in
@@ -168,23 +174,22 @@ struct SendTransactionView: View {
         )
     }
     
-    private var toAddressBinding: Binding<String> {
-        Binding(
-            get: { store.toAddress },
-            set: { newValue in
-                store.send(.toAddressChanged(newValue))
-            }
-        )
+    private var successAlertButton: some View {
+        Button("OK") {
+            store.send(.dismissSuccess)
+            dismiss()
+        }
     }
     
-    private var amountBinding: Binding<String> {
-        Binding(
-            get: { store.amount },
-            set: { newValue in
-                store.send(.amountChanged(newValue))
-            }
-        )
+    @ViewBuilder
+    private var successAlertMessage: some View {
+        if let hash = store.transactionHash {
+            Text("Хэш транзакции: \(hash)")
+        } else {
+            Text("Транзакция успешно отправлена")
+        }
     }
+    
 }
 
 #Preview {

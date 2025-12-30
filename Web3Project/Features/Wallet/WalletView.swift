@@ -18,96 +18,39 @@ struct WalletView: View {
     var body: some View {
         WithPerceptionTracking {
             NavigationStack {
-                ScrollView {
-                    VStack(spacing: 20) {
-                        if store.hasWallet {
-                            WalletInfoView(store: store)
-                        } else {
-                            CreateWalletView(showCreation: $showCreation)
-                        }
+                scrollView
+                    .navigationTitle("Кошелек")
+                    .navigationBarTitleDisplayMode(.large)
+                    .sheet(isPresented: $showCreation) {
+                        createView
                     }
-                }
-                .navigationTitle("Кошелек")
-                .navigationBarTitleDisplayMode(.large)
-                .sheet(isPresented: $showCreation) {
-                    WalletCreationView(
-                        store: Store(initialState: WalletCreationFeature.State()) {
-                            WalletCreationFeature()
-                        }
-                    )
-                    .onDisappear {
-                        store.send(.checkWalletStatus)
+                    .onAppear {
+                        store.send(.onAppear)
                     }
-                }
-                .onAppear {
-                    store.send(.onAppear)
+            }
+        }
+    }
+    
+    private var scrollView: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                if store.hasWallet {
+                    WalletInfoView(store: store)
+                } else {
+                    CreateWalletView(showCreation: $showCreation)
                 }
             }
         }
     }
-}
-
-struct WalletInfoView: View {
-    @ComposableArchitecture.Bindable var store: StoreOf<WalletFeature>
-    @Environment(\.managedObjectContext) private var viewContext
     
-    var body: some View {
-        VStack(spacing: 30) {
-            IconHeaderView(
-                icon: "wallet.pass.fill",
-                title: "Кошелек",
-                iconSize: 80
-            )
-            
-            BalanceCardView(
-                balance: store.balance,
-                isLoading: store.isLoadingBalance,
-                error: store.balanceError,
-                onRefresh: {
-                    store.send(.loadBalance)
-                }
-            )
-            
-            KeyCardView(
-                title: "Адрес кошелька",
-                value: store.walletAddress,
-                showCopyButton: false
-            )
-            
-            VStack(spacing: 15) {
-                NavigationButton("Отправить ETH", icon: "paperplane.fill", backgroundColor: .blue) {
-                    SendTransactionViewWrapper()
-                        .environment(\.managedObjectContext, viewContext)
-                }
-                
-                NavigationButton("Показать ключи", icon: "key.fill") {
-                    WalletKeysView(
-                        store: Store(initialState: WalletKeysFeature.State()) {
-                            WalletKeysFeature()
-                        }
-                    )
-                }
+    private var createView: some View {
+        WalletCreationView(
+            store: Store(initialState: WalletCreationFeature.State()) {
+                WalletCreationFeature()
             }
-            .padding(.horizontal)
-            
-            Spacer()
+        ).onDisappear {
+            store.send(.checkWalletStatus)
         }
-        .padding(.top)
-    }
-}
-
-struct CreateWalletView: View {
-    @Binding var showCreation: Bool
-    
-    var body: some View {
-        EmptyStateView(
-            icon: "wallet.pass",
-            title: "У вас еще нет кошелька",
-            description: "Создайте новый Ethereum кошелек для начала работы",
-            buttonTitle: "Создать кошелек",
-            buttonIcon: "plus.circle.fill",
-            onButtonTap: { showCreation = true }
-        )
     }
 }
 

@@ -15,69 +15,93 @@ struct SettingsView: View {
     var body: some View {
         WithPerceptionTracking {
             NavigationStack {
-                List {
-                Section("Кошелек") {
-                    if store.hasWallet {
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(.green)
-                            Text("Кошелек создан")
-                        }
-                        
-                        NavigationLink {
-                            WalletKeysView(
-                                store: Store(initialState: WalletKeysFeature.State()) {
-                                    WalletKeysFeature()
-                                }
-                            )
-                        } label: {
-                            HStack {
-                                Image(systemName: "key.fill")
-                                Text("Просмотр ключей")
-                            }
-                        }
-                        
-                        Button(action: {
-                            store.send(.deleteWalletTapped)
-                        }) {
-                            HStack {
-                                Image(systemName: "trash.fill")
-                                    .foregroundColor(.red)
-                                Text("Удалить кошелек")
-                                    .foregroundColor(.red)
-                            }
-                        }
-                    } else {
-                        HStack {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.red)
-                            Text("Кошелек не создан")
-                        }
+                settingsList
+                    .navigationTitle("Настройки")
+                    .navigationBarTitleDisplayMode(.large)
+                    .task {
+                        store.send(.onAppear)
                     }
-                }
-                
-                Section("О приложении") {
-                    HStack {
-                        Text("Версия")
-                        Spacer()
-                        Text("1.0.0")
-                            .foregroundColor(.secondary)
+            }
+        }
+    }
+    
+    private var settingsList: some View {
+        List {
+            walletSection
+            aboutSection
+        }
+    }
+    
+    private var walletSection: some View {
+        Section("Кошелек") {
+            walletStatusView
+        }
+    }
+    
+    @ViewBuilder
+    private var walletStatusView: some View {
+        if store.hasWallet {
+            walletCreatedView
+        } else {
+            walletNotCreatedView
+        }
+    }
+    
+    private var walletCreatedView: some View {
+        Group {
+            walletStatusRow(icon: "checkmark.circle.fill", color: .green, text: "Кошелек создан")
+            
+            NavigationLink {
+                WalletKeysView(
+                    store: Store(initialState: WalletKeysFeature.State()) {
+                        WalletKeysFeature()
                     }
-                    
-                    HStack {
-                        Text("Тема")
-                        Spacer()
-                        Text("Web3")
-                            .foregroundColor(.secondary)
-                    }
+                )
+            } label: {
+                HStack {
+                    Image(systemName: "key.fill")
+                    Text("Просмотр ключей")
                 }
             }
-            .navigationTitle("Настройки")
-            .navigationBarTitleDisplayMode(.large)
-                .onAppear {
-                    store.send(.onAppear)
+            
+            Button(action: {
+                store.send(.deleteWalletTapped)
+            }) {
+                HStack {
+                    Image(systemName: "trash.fill")
+                        .foregroundColor(.red)
+                    Text("Удалить кошелек")
+                        .foregroundColor(.red)
                 }
             }
+        }
+    }
+    
+    private var walletNotCreatedView: some View {
+        walletStatusRow(icon: "xmark.circle.fill", color: .red, text: "Кошелек не создан")
+    }
+    
+    private func walletStatusRow(icon: String, color: Color, text: String) -> some View {
+        HStack {
+            Image(systemName: icon)
+                .foregroundColor(color)
+            Text(text)
+        }
+    }
+    
+    private var aboutSection: some View {
+        Section("О приложении") {
+            aboutRow(title: "Версия", value: "1.0.0")
+            aboutRow(title: "Тема", value: "Web3")
+        }
+    }
+    
+    private func aboutRow(title: String, value: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value)
+                .foregroundColor(.secondary)
         }
     }
 }

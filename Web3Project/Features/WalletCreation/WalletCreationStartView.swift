@@ -14,30 +14,44 @@ struct WalletCreationStartView: View {
     
     var body: some View {
         WithPerceptionTracking {
-            VStack(spacing: 20) {
-                IconHeaderView(
-                    icon: "shield.checkered",
-                    title: "Создание кошелька",
-                    iconSize: 60
-                )
-                
-                Text("Ваша seed фраза будет показана один раз. Обязательно сохраните её в безопасном месте!")
-                    .font(.body)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
-                
-                PrimaryButton(
-                    "Продолжить",
-                    isLoading: store.isLoading,
-                    action: {
-                        store.send(.generateMnemonicTapped)
-                    }
-                )
-                .padding(.horizontal)
-            }
-            .padding(.top, 50)
+            walletCreationStartContent
         }
+    }
+    
+    private var walletCreationStartContent: some View {
+        VStack(spacing: 20) {
+            headerIcon
+            descriptionText
+            continueButton
+        }
+        .padding(.top, 50)
+    }
+    
+    private var headerIcon: some View {
+        IconHeaderView(
+            icon: "shield.checkered",
+            title: "Создание кошелька",
+            iconSize: 60
+        )
+    }
+    
+    private var descriptionText: some View {
+        Text("Ваша seed фраза будет показана один раз. Обязательно сохраните её в безопасном месте!")
+            .font(.body)
+            .foregroundColor(.secondary)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal)
+    }
+    
+    private var continueButton: some View {
+        PrimaryButton(
+            "Продолжить",
+            isLoading: store.isLoading,
+            action: {
+                store.send(.generateMnemonicTapped)
+            }
+        )
+        .padding(.horizontal)
     }
 }
 
